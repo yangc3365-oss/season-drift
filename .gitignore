@@ -1,0 +1,21 @@
+# Build artifacts & release packages
+dist/
+*.exe
+*.pdb
+
+# Local overrides
+config.local.json
+
+# IDE & editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+bin/
+obj/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
