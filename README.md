@@ -7,7 +7,8 @@
 
 **简体中文** | [English](README_EN.md)
 
-![Version](https://img.shields.io/badge/Version-v1.3.0-0ea5e9?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.3.1-0ea5e9?style=flat-square)
+[![CI](https://github.com/yangc3365-oss/season-drift/actions/workflows/ci.yml/badge.svg)](https://github.com/yangc3365-oss/season-drift/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20Built--in-512BD4?style=flat-square)
 ![Size](https://img.shields.io/badge/Binary-~70%20KB-success?style=flat-square)
@@ -103,14 +104,17 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 
 ---
 
-## 🛠️ 从源码构建与打包
+## 🛠️ 从源码构建、测试与打包
 
 ```powershell
-# 仅编译 SeasonDrift.exe
+# 运行完整自动化测试（单元测试 + 编译 + 真实 UI 启动冒烟自检）
+powershell -ExecutionPolicy Bypass -File .\run-tests.ps1
+
+# 仅编译 SeasonDrift.exe（也支持用 Visual Studio / Rider 打开 SeasonDrift.csproj）
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 
-# 编译并生成 dist/SeasonDrift-v1.3.0-win-x64.zip
-powershell -ExecutionPolicy Bypass -File .\package-release.ps1 -Version 1.3.0
+# 编译并生成 dist/SeasonDrift-v1.3.1-win-x64.zip
+powershell -ExecutionPolicy Bypass -File .\package-release.ps1 -Version 1.3.1
 ```
 
 ---

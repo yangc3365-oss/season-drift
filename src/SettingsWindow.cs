@@ -9,9 +9,13 @@ namespace SeasonDrift
     {
         private readonly SnowConfig _config;
         private readonly Action _onLiveChanged;
-        private readonly Action _onSaveClicked;
+        private readonly Func<string> _onSaveClicked; // returns null on success, or error message
         private readonly Action _onResetClicked;
         private bool _suppressEvents = false;
+
+        private static readonly SolidColorBrush SuccessBrush = FreezeBrush(Color.FromRgb(118, 214, 156));
+        private static readonly SolidColorBrush ErrorBrush = FreezeBrush(Color.FromRgb(245, 118, 118));
+        private static readonly SolidColorBrush InfoBrush = FreezeBrush(Color.FromRgb(145, 185, 240));
 
         private ComboBox _cbTheme;
         private ComboBox _cbTargetMode;
@@ -36,7 +40,7 @@ namespace SeasonDrift
         private TextBlock _lblSweep;
         private TextBlock _lblStatus;
 
-        public SettingsWindow(SnowConfig config, Action onLiveChanged, Action onSaveClicked, Action onResetClicked)
+        public SettingsWindow(SnowConfig config, Action onLiveChanged, Func<string> onSaveClicked, Action onResetClicked, string initialNotice = null)
         {
             _config = config;
             _onLiveChanged = onLiveChanged;
@@ -55,6 +59,24 @@ namespace SeasonDrift
 
             BuildUi();
             SyncFromConfig();
+
+            if (!string.IsNullOrEmpty(initialNotice))
+            {
+                SetStatus(initialNotice, ErrorBrush);
+            }
+        }
+
+        private static SolidColorBrush FreezeBrush(Color c)
+        {
+            var b = new SolidColorBrush(c);
+            b.Freeze();
+            return b;
+        }
+
+        private void SetStatus(string text, SolidColorBrush brush)
+        {
+            _lblStatus.Foreground = brush;
+            _lblStatus.Text = text;
         }
 
         private void BuildUi()
@@ -84,7 +106,8 @@ namespace SeasonDrift
             {
                 Text = "",
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(118, 214, 156)),
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = SuccessBrush,
                 Margin = new Thickness(0, 0, 0, 6)
             };
             footer.Children.Add(_lblStatus);
@@ -99,8 +122,15 @@ namespace SeasonDrift
             var btnSave = CreateButton("保存配置", Color.FromRgb(42, 118, 206), Colors.White);
             btnSave.Click += (s, e) =>
             {
-                if (_onSaveClicked != null) _onSaveClicked();
-                _lblStatus.Text = "✓ 已保存到 config.json";
+                string err = _onSaveClicked != null ? _onSaveClicked() : null;
+                if (string.IsNullOrEmpty(err))
+                {
+                    SetStatus("✓ 已保存到 config.json", SuccessBrush);
+                }
+                else
+                {
+                    SetStatus("✗ 保存失败：" + err, ErrorBrush);
+                }
             };
             Grid.SetColumn(btnSave, 0);
 
@@ -109,7 +139,7 @@ namespace SeasonDrift
             {
                 if (_onResetClicked != null) _onResetClicked();
                 SyncFromConfig();
-                _lblStatus.Text = "↺ 已恢复默认参数（点击保存可持久化）";
+                SetStatus("↺ 已恢复默认参数（点击保存可持久化）", InfoBrush);
             };
             Grid.SetColumn(btnReset, 2);
 

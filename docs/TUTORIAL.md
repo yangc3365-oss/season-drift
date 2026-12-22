@@ -62,7 +62,7 @@
 
 ### 推送到 GitHub（推荐仓库名 `season-drift`）
 ```powershell
-cd E:\chrome\mod\antigravity-snow
+cd season-drift
 git init
 git add .
 git commit -m "feat: release SeasonDrift v1.3.0"

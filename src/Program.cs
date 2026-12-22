@@ -11,13 +11,29 @@ namespace SeasonDrift
         private static Mutex _mutex;
 
         [STAThread]
-        public static void Main()
+        public static int Main(string[] args)
         {
-            bool createdNew;
-            _mutex = new Mutex(true, "SeasonDriftOverlay_SingleInstance_Mutex", out createdNew);
-            if (!createdNew)
+            bool smokeTest = false;
+            if (args != null)
             {
-                return;
+                for (int i = 0; i < args.Length; i++)
+                {
+                    if (string.Equals(args[i], "--smoke-test", StringComparison.OrdinalIgnoreCase))
+                    {
+                        smokeTest = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!smokeTest)
+            {
+                bool createdNew;
+                _mutex = new Mutex(true, "SeasonDriftOverlay_SingleInstance_Mutex", out createdNew);
+                if (!createdNew)
+                {
+                    return 0;
+                }
             }
 
             try
@@ -29,8 +45,14 @@ namespace SeasonDrift
                 {
                     ShutdownMode = ShutdownMode.OnMainWindowClose
                 };
-                var win = new OverlayWindow(baseDir);
+                var win = new OverlayWindow(baseDir, smokeTest);
                 app.Run(win);
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("Fatal unhandled exception in SeasonDrift", ex);
+                return 1;
             }
             finally
             {

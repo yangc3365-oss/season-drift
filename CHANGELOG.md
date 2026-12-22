@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.  
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-22
+
+### Added
+- **自动化单元测试套件**（`tests/SeasonDriftTests.cs` + `run-tests.ps1`）：覆盖配置校验/原子读写/异常回退、50% 积雪上限、手动/自动扫雪归零、雪球物理、四季渲染与彩蛋逻辑。
+- **UI 启动冒烟自检（`SeasonDrift.exe --smoke-test`）**：自动创建真实透明 WPF 窗口、遍历四季主题与渲染循环并优雅退出，供本地与 CI 验证可运行性。
+- **GitHub Actions CI 工作流**（`.github/workflows/ci.yml`）：每次推送至 `main` 或发起 PR 自动执行编译、单元测试与 UI 冒烟自检。
+- **标准项目文件**（`SeasonDrift.csproj`）与发版人工验收清单（`docs/QA_CHECKLIST.md`）。
+- **轻量异常日志**（`AppLogger.cs`）：异常发生时记录至 `%LOCALAPPDATA%\SeasonDrift\error.log`。
+
+### Fixed
+- 修复 `config.json` 保存失败、格式损坏或热键注册失败时静默吞异常的问题：保存改为原子写入，失败时在设置面板用红色文字明确提示原因；配置解析异常通过托盘气泡与日志告知用户。
+- 清理 `docs/TUTORIAL.md` 中的示例本地路径。
+
+---
+
 ## [1.3.0] - 2026-12-22
 
 ### Changed (Breaking / Rebrand)

@@ -11,6 +11,7 @@ if (-not (Test-Path $csc)) {
 
 $sources = @(
     (Join-Path $root 'src\AssemblyInfo.cs'),
+    (Join-Path $root 'src\AppLogger.cs'),
     (Join-Path $root 'src\NativeMethods.cs'),
     (Join-Path $root 'src\SnowConfig.cs'),
     (Join-Path $root 'src\SnowEngine.cs'),

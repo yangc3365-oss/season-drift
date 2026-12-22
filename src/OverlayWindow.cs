@@ -44,7 +44,11 @@ namespace SeasonDrift
 
         private readonly string _baseDir;
         private readonly string _configPath;
+        private readonly bool _smokeTestMode;
+        private int _smokeFrames = 0;
+
         private SnowConfig _config;
+        private string _lastConfigWarning;
         private readonly SnowEngine _engine;
         private readonly SnowCanvas _canvas;
 
@@ -76,11 +80,12 @@ namespace SeasonDrift
         private ToolStripMenuItem _miModeFull;
         private ToolStripMenuItem _miFullscreenPause;
 
-        public OverlayWindow(string baseDir)
+        public OverlayWindow(string baseDir, bool smokeTestMode = false)
         {
             _baseDir = baseDir;
+            _smokeTestMode = smokeTestMode;
             _configPath = Path.Combine(_baseDir, "config.json");
-            _config = SnowConfig.Load(_configPath);
+            _config = SnowConfig.Load(_configPath, out _lastConfigWarning);
             _engine = new SnowEngine(_config);
             _canvas = new SnowCanvas(_engine);
 
@@ -94,8 +99,8 @@ namespace SeasonDrift
             ResizeMode = ResizeMode.NoResize;
             Left = 0;
             Top = 0;
-            Width = 100;
-            Height = 100;
+            Width = _smokeTestMode ? 640 : 100;
+            Height = _smokeTestMode ? 360 : 100;
 
             Content = _canvas;
 
@@ -117,20 +122,36 @@ namespace SeasonDrift
 
             ApplyWindowStyles(clickThrough: true);
 
-            NativeMethods.RegisterHotKey(_hwnd, HotkeyToggleSnow,
+            if (!_smokeTestMode)
+            {
+                RegisterHotkeySafe(HotkeyToggleSnow, Keys.S, "Ctrl+Shift+S");
+                RegisterHotkeySafe(HotkeyToggleInteract, Keys.I, "Ctrl+Shift+I");
+                RegisterHotkeySafe(HotkeyClearSnow, Keys.C, "Ctrl+Shift+C");
+            }
+        }
+
+        private void RegisterHotkeySafe(int id, Keys key, string label)
+        {
+            bool ok = NativeMethods.RegisterHotKey(_hwnd, id,
                 NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT,
-                (uint)Keys.S);
-            NativeMethods.RegisterHotKey(_hwnd, HotkeyToggleInteract,
-                NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT,
-                (uint)Keys.I);
-            NativeMethods.RegisterHotKey(_hwnd, HotkeyClearSnow,
-                NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT,
-                (uint)Keys.C);
+                (uint)key);
+            if (!ok)
+            {
+                AppLogger.Warn("Global hotkey already in use or failed to register: " + label);
+            }
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             _lastFrameSeconds = _clock.Elapsed.TotalSeconds;
+            if (_smokeTestMode)
+            {
+                _engine.Resize(Width, Height);
+            }
+            else if (!string.IsNullOrEmpty(_lastConfigWarning))
+            {
+                NotifyTrayWarning("SeasonDrift 配置提示", _lastConfigWarning);
+            }
             CompositionTarget.Rendering += OnRenderTick;
         }
 
@@ -139,10 +160,10 @@ namespace SeasonDrift
             CompositionTarget.Rendering -= OnRenderTick;
             if (_settingsWindow != null)
             {
-                try { _settingsWindow.Close(); } catch { }
+                try { _settingsWindow.Close(); } catch (Exception ex) { AppLogger.Error("Closing settings window failed", ex); }
                 _settingsWindow = null;
             }
-            if (_hwnd != IntPtr.Zero)
+            if (_hwnd != IntPtr.Zero && !_smokeTestMode)
             {
                 NativeMethods.UnregisterHotKey(_hwnd, HotkeyToggleSnow);
                 NativeMethods.UnregisterHotKey(_hwnd, HotkeyToggleInteract);
@@ -220,6 +241,12 @@ namespace SeasonDrift
             if (dt <= 0) return;
             if (dt > 0.05) dt = 0.05;
 
+            if (_smokeTestMode)
+            {
+                RunSmokeFrame(dt);
+                return;
+            }
+
             NativeMethods.RECT targetRect;
             bool shouldShow = TryGetTargetBounds(out targetRect);
 
@@ -285,6 +312,32 @@ namespace SeasonDrift
             _canvas.InvalidateVisual();
         }
 
+        private void RunSmokeFrame(double dt)
+        {
+            // Exercise all 4 seasonal themes, icons, sweep & render pipeline on real WPF window
+            string[] themes = { "winter", "spring", "summer", "autumn" };
+            if (_smokeFrames % 3 == 0 && _smokeFrames / 3 < themes.Length)
+            {
+                string t = themes[_smokeFrames / 3];
+                _config.theme = t;
+                _engine.UpdateConfig(_config, preservePositions: false);
+                UpdateTrayIconForTheme(t);
+            }
+            if (_smokeFrames == 2)
+            {
+                _engine.TriggerClearSnow();
+            }
+
+            _engine.Step(dt);
+            _canvas.InvalidateVisual();
+            _smokeFrames++;
+
+            if (_smokeFrames >= 14)
+            {
+                Close();
+            }
+        }
+
         private bool IsCursorOverSettingsWindow(NativeMethods.POINT pt)
         {
             if (_settingsHwnd == IntPtr.Zero || _settingsWindow == null || !_settingsWindow.IsVisible)
@@ -301,7 +354,6 @@ namespace SeasonDrift
         {
             rect = new NativeMethods.RECT();
 
-            // Fullscreen work-area mode
             if (string.Equals(_config.targetMode, "fullscreen", StringComparison.OrdinalIgnoreCase))
             {
                 if (_config.pauseOnFullscreenApp && IsFullscreenAppRunning())
@@ -317,7 +369,6 @@ namespace SeasonDrift
                 return true;
             }
 
-            // Active current-window mode (follows any focused desktop window!)
             IntPtr fg = NativeMethods.GetForegroundWindow();
             IntPtr target = IntPtr.Zero;
 
@@ -334,13 +385,11 @@ namespace SeasonDrift
                 }
                 else
                 {
-                    // Desktop / taskbar / Start menu focused -> hide cleanly
                     return false;
                 }
             }
             else if (fg == _settingsHwnd || fg == _hwnd)
             {
-                // Keep overlay anchored on last active window while user adjusts SettingsWindow
                 if (_lastValidActiveHwnd != IntPtr.Zero &&
                     NativeMethods.IsWindowVisible(_lastValidActiveHwnd) &&
                     !NativeMethods.IsIconic(_lastValidActiveHwnd))
@@ -369,7 +418,6 @@ namespace SeasonDrift
 
             NativeMethods.RECT r;
             if (!NativeMethods.TryGetVisibleWindowBounds(hWnd, out r)) return false;
-            // Ignore tiny popups/tooltips
             return r.Width >= 260 && r.Height >= 180;
         }
 
@@ -415,8 +463,14 @@ namespace SeasonDrift
                 },
                 onSaveClicked: () =>
                 {
-                    try { _config.Save(_configPath); } catch { }
-                    SyncMenuLabels();
+                    string err;
+                    if (_config.TrySave(_configPath, out err))
+                    {
+                        _lastConfigWarning = null;
+                        SyncMenuLabels();
+                        return null;
+                    }
+                    return err ?? "未知写入错误";
                 },
                 onResetClicked: () =>
                 {
@@ -438,7 +492,8 @@ namespace SeasonDrift
                     _engine.UpdateConfig(_config, preservePositions: false);
                     UpdateTrayIconForTheme(_config.theme);
                     SyncMenuLabels();
-                });
+                },
+                initialNotice: _lastConfigWarning);
 
             _settingsWindow.SourceInitialized += (s, e) =>
             {
@@ -451,6 +506,19 @@ namespace SeasonDrift
             };
             _settingsWindow.Show();
             _settingsWindow.Activate();
+        }
+
+        private void NotifyTrayWarning(string title, string text)
+        {
+            if (_trayIcon == null || _smokeTestMode) return;
+            try
+            {
+                _trayIcon.ShowBalloonTip(4000, title, text, ToolTipIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                AppLogger.Error("ShowBalloonTip failed", ex);
+            }
         }
 
         private void SetupTrayIcon()
@@ -482,7 +550,15 @@ namespace SeasonDrift
             var miReload = new ToolStripMenuItem("重新加载 config.json", null, (s, e) => ReloadConfig());
             var miOpenDir = new ToolStripMenuItem("打开配置目录", null, (s, e) =>
             {
-                try { Process.Start("explorer.exe", _baseDir); } catch { }
+                try
+                {
+                    Process.Start("explorer.exe", _baseDir);
+                }
+                catch (Exception ex)
+                {
+                    AppLogger.Error("Failed to open config directory: " + _baseDir, ex);
+                    NotifyTrayWarning("无法打开配置目录", ex.Message);
+                }
             });
             var miExit = new ToolStripMenuItem("退出", null, (s, e) => Close());
 
@@ -507,9 +583,9 @@ namespace SeasonDrift
 
             _trayIcon = new NotifyIcon
             {
-                Text = "SeasonDrift v1.3.0",
+                Text = "SeasonDrift v1.3.1",
                 ContextMenuStrip = menu,
-                Visible = true
+                Visible = !_smokeTestMode
             };
             _trayIcon.DoubleClick += (s, e) => OpenSettingsWindow();
 
@@ -608,10 +684,16 @@ namespace SeasonDrift
 
         private void ReloadConfig()
         {
-            _config = SnowConfig.Load(_configPath);
+            string warn;
+            _config = SnowConfig.Load(_configPath, out warn);
+            _lastConfigWarning = warn;
             _engine.UpdateConfig(_config, preservePositions: false);
             UpdateTrayIconForTheme(_config.theme);
             SyncMenuLabels();
+            if (!string.IsNullOrEmpty(warn))
+            {
+                NotifyTrayWarning("重新加载配置失败", warn);
+            }
         }
 
         private static System.Drawing.Icon CreateSeasonIcon(string theme, out IntPtr hIcon)
@@ -624,7 +706,6 @@ namespace SeasonDrift
 
                 if (theme == "spring")
                 {
-                    // Soft pink 5-petal sakura blossom
                     using (var petalBrush = new SolidBrush(System.Drawing.Color.FromArgb(245, 255, 182, 210)))
                     using (var centerBrush = new SolidBrush(System.Drawing.Color.FromArgb(250, 255, 240, 180)))
                     {
@@ -641,7 +722,6 @@ namespace SeasonDrift
                 }
                 else if (theme == "summer")
                 {
-                    // Warm golden firefly star glow
                     using (var glowBrush = new SolidBrush(System.Drawing.Color.FromArgb(95, 255, 224, 102)))
                     using (var coreBrush = new SolidBrush(System.Drawing.Color.FromArgb(250, 255, 244, 168)))
                     using (var rayPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(220, 255, 232, 132), 2.0f))
@@ -656,7 +736,6 @@ namespace SeasonDrift
                 }
                 else if (theme == "autumn")
                 {
-                    // Warm orange-crimson maple leaf silhouette
                     using (var leafBrush = new SolidBrush(System.Drawing.Color.FromArgb(245, 235, 118, 54)))
                     using (var stemPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(245, 198, 92, 42), 2.2f))
                     {
@@ -681,7 +760,6 @@ namespace SeasonDrift
                 }
                 else
                 {
-                    // Classic ice-blue snowflake
                     using (var pen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(245, 220, 240, 255), 2.2f))
                     {
                         pen.StartCap = LineCap.Round;

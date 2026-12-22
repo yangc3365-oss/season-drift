@@ -50,11 +50,18 @@ namespace SeasonDrift
 
         public static SnowConfig Load(string path)
         {
+            string warning;
+            return Load(path, out warning);
+        }
+
+        public static SnowConfig Load(string path, out string warning)
+        {
+            warning = null;
             try
             {
                 if (File.Exists(path))
                 {
-                    string json = File.ReadAllText(path);
+                    string json = File.ReadAllText(path, Encoding.UTF8);
                     var serializer = new JavaScriptSerializer();
                     var cfg = serializer.Deserialize<SnowConfig>(json);
                     if (cfg != null)
@@ -62,15 +69,35 @@ namespace SeasonDrift
                         cfg.Sanitize();
                         return cfg;
                     }
+                    warning = "config.json 内容为空，已回退默认配置。";
+                    AppLogger.Warn(warning);
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Fall back to defaults if config is malformed
+                warning = "config.json 解析失败，已回退默认配置：" + ex.Message;
+                AppLogger.Error("Failed to load config from " + path, ex);
             }
+
             var fallback = new SnowConfig();
             fallback.Sanitize();
             return fallback;
+        }
+
+        public bool TrySave(string path, out string error)
+        {
+            error = null;
+            try
+            {
+                Save(path);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                AppLogger.Error("Failed to save config to " + path, ex);
+                return false;
+            }
         }
 
         public void Save(string path)
@@ -108,7 +135,25 @@ namespace SeasonDrift
             AppendDouble(sb, "throwMaxSpeed", throwMaxSpeed, true);
             AppendDouble(sb, "throwGravity", throwGravity, false);
             sb.AppendLine("}");
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+
+            string dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            // Atomic temp-file write to prevent partial/corrupted config files
+            string tempPath = path + ".tmp";
+            File.WriteAllText(tempPath, sb.ToString(), new UTF8Encoding(false));
+            if (File.Exists(path))
+            {
+                File.Copy(tempPath, path, true);
+                File.Delete(tempPath);
+            }
+            else
+            {
+                File.Move(tempPath, path);
+            }
         }
 
         private static void AppendStr(StringBuilder sb, string k, string v, bool comma)
@@ -149,6 +194,8 @@ namespace SeasonDrift
                 targetMode = tm;
 
             if (string.IsNullOrWhiteSpace(snowClearMode)) snowClearMode = "manual";
+            string cm = snowClearMode.Trim().ToLowerInvariant();
+            snowClearMode = (cm == "auto") ? "auto" : "manual";
 
             snowflakeCount = ClampInt(snowflakeCount, 15, 250);
             snowSpeedScale = Clamp(snowSpeedScale, 0.2, 3.0);

@@ -6,7 +6,8 @@
 
 [简体中文](README.md) | **English**
 
-![Version](https://img.shields.io/badge/Version-v1.3.0-0ea5e9?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.3.1-0ea5e9?style=flat-square)
+[![CI](https://github.com/yangc3365-oss/season-drift/actions/workflows/ci.yml/badge.svg)](https://github.com/yangc3365-oss/season-drift/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20Built--in-512BD4?style=flat-square)
 ![Size](https://img.shields.io/badge/Binary-~70%20KB-success?style=flat-square)
@@ -55,7 +56,7 @@ Windows 10/11 includes the `.NET Framework 4.x` compiler out of the box:
 ```powershell
 git clone https://github.com/yangc3365-oss/season-drift.git
 cd season-drift
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+powershell -ExecutionPolicy Bypass -File .\run-tests.ps1
 .\start-seasondrift.bat
 ```
 
