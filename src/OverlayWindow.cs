@@ -583,7 +583,7 @@ namespace SeasonDrift
 
             _trayIcon = new NotifyIcon
             {
-                Text = "SeasonDrift v1.3.1",
+                Text = "SeasonDrift v1.3.2",
                 ContextMenuStrip = menu,
                 Visible = !_smokeTestMode
             };

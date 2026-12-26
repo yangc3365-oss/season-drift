@@ -1,6 +1,6 @@
-# SeasonDrift 完整使用与进阶教程 (v1.3.0)
+# SeasonDrift 完整使用与进阶教程 (v1.3.1)
 
-本教程涵盖从**首次运行、跟随模式说明、四季皮肤、彩蛋玩法、可视化设置面板、开机自启**到**GitHub 发布**的全部步骤。
+本教程涵盖从**首次运行、跟随模式说明、四季皮肤、彩蛋玩法、可视化设置面板**到**开机自启**的全部步骤。
 
 ---
 
@@ -55,22 +55,6 @@
 
 ---
 
-## 六、开机自启与 GitHub 仓库发布
+## 六、设置开机自动启动
 
-### 开机自启
-按 `Win + R` 输入 `shell:startup` 回车，把 `SeasonDrift.exe` 的快捷方式拖入即可。
-
-### 推送到 GitHub（推荐仓库名 `season-drift`）
-```powershell
-cd season-drift
-git init
-git add .
-git commit -m "feat: release SeasonDrift v1.3.0"
-git branch -M main
-git remote add origin https://github.com/yangc3365-oss/season-drift.git
-git push -u origin main
-
-git tag v1.3.0
-git push origin v1.3.0
-```
-推送 `v1.3.0` 标签后，GitHub Actions 会自动编译并在仓库右侧 **Releases** 中发布 `SeasonDrift-v1.3.0-win-x64.zip`。
+按 `Win + R` 输入 `shell:startup` 回车，把 `SeasonDrift.exe` 的快捷方式拖入打开的「启动」文件夹即可；取消自启只需删除该快捷方式。

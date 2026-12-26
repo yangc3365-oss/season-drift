@@ -7,7 +7,7 @@
 
 **简体中文** | [English](README_EN.md)
 
-![Version](https://img.shields.io/badge/Version-v1.3.1-0ea5e9?style=flat-square)
+![Version](https://img.shields.io/badge/Version-v1.3.2-0ea5e9?style=flat-square)
 [![CI](https://github.com/yangc3365-oss/season-drift/actions/workflows/ci.yml/badge.svg)](https://github.com/yangc3365-oss/season-drift/actions/workflows/ci.yml)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D6?style=flat-square&logo=windows)
 ![Runtime](https://img.shields.io/badge/.NET%20Framework-4.x%20Built--in-512BD4?style=flat-square)
@@ -28,8 +28,6 @@
 - **四季氛围皮肤 + 四季托盘换装**：❄️ **冬日细雪** / 🌸 **春日樱花** / ✨ **夏夜萤火虫** / 🍂 **秋日枫叶** 一键切换，右下角系统托盘图标同步变换。
 - **细腻物理与趣味彩蛋**：自然阵风、光标轻推粒子、随时间积雪加深（最高半屏）、边框自动/手动扫雪铲、沿雪面滚雪球、砸墙融化雪印、**角落极简小雪人**、**顶部小冰锥雪球打靶**。
 - **深色极简可视化设置面板**：双击托盘图标即可打开滑块面板，**实时预览**粒子数、风力、雪面偏移等参数并一键保存。
-
-> 💡 **提示**：推荐录一段 5 秒演示 GIF 放到 `docs/preview.gif`，再在此处插入 `![Demo](docs/preview.gif)` 展示实时效果。
 
 ---
 
@@ -89,7 +87,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 | `Ctrl + Shift + I` | 关闭 / 开启鼠标交互 |
 | `Ctrl + Shift + C` | 立即触发扫雪清零 |
 
-> 📖 详细调优教程、开机自启与常见排错请参阅 [**完整使用教程 (docs/TUTORIAL.md)**](docs/TUTORIAL.md)，版本历史请参阅 [**CHANGELOG.md**](CHANGELOG.md)。
+详细调优教程与开机自启请参阅 [**完整使用教程**](docs/TUTORIAL.md)，版本历史请参阅 [**CHANGELOG.md**](CHANGELOG.md)。
 
 ---
 

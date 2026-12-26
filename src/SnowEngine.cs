@@ -86,6 +86,16 @@ namespace SeasonDrift
             public double HalfWidth;
         }
 
+        private struct RidgeAccent
+        {
+            public double T;         // Normalized horizontal position [0.02..0.98]
+            public double DepthFrac; // Depth below ridge crest [0.02..0.75]
+            public double Radius;
+            public double Angle;
+            public int ColorVariant;
+            public double Alpha;
+        }
+
         private struct CursorSample
         {
             public double X;
@@ -108,6 +118,7 @@ namespace SeasonDrift
         private readonly double[] _ridgeBump = new double[RidgeSegments + 1];
         private readonly double[] _edgeTaper = new double[RidgeSegments + 1];
         private readonly double[] _ridge = new double[RidgeSegments + 1];
+        private RidgeAccent[] _ridgeAccents = new RidgeAccent[0];
         private double _accumulatedDepth = 8.0;
 
         // Border snow-clearing tool & sweep animation
@@ -274,9 +285,9 @@ namespace SeasonDrift
                     Color.FromRgb(255, 184, 210),
                     Color.FromRgb(255, 236, 244)
                 };
-                ridgeTop = Color.FromArgb(232, 255, 218, 232);
-                ridgeBottom = Color.FromArgb(220, 240, 178, 204);
-                ridgeStroke = Color.FromArgb(230, 255, 240, 246);
+                ridgeTop = Color.FromArgb(208, 255, 218, 234);
+                ridgeBottom = Color.FromArgb(172, 244, 178, 206);
+                ridgeStroke = Color.FromArgb(228, 238, 158, 192);
                 ballHi = Color.FromArgb(250, 255, 242, 247);
                 ballMid = Color.FromArgb(245, 255, 198, 220);
                 ballShade = Color.FromArgb(235, 226, 146, 178);
@@ -290,9 +301,9 @@ namespace SeasonDrift
                     Color.FromRgb(255, 214, 96),
                     Color.FromRgb(220, 252, 152)
                 };
-                ridgeTop = Color.FromArgb(65, 190, 232, 140);
-                ridgeBottom = Color.FromArgb(25, 92, 136, 78);
-                ridgeStroke = Color.FromArgb(85, 236, 252, 184);
+                ridgeTop = Color.FromArgb(88, 146, 204, 138);
+                ridgeBottom = Color.FromArgb(46, 68, 112, 72);
+                ridgeStroke = Color.FromArgb(128, 198, 238, 162);
                 ballHi = Color.FromArgb(250, 255, 252, 210);
                 ballMid = Color.FromArgb(245, 255, 224, 120);
                 ballShade = Color.FromArgb(235, 204, 156, 62);
@@ -306,9 +317,9 @@ namespace SeasonDrift
                     Color.FromRgb(219, 98, 58),
                     Color.FromRgb(246, 196, 94)
                 };
-                ridgeTop = Color.FromArgb(230, 236, 154, 84);
-                ridgeBottom = Color.FromArgb(220, 178, 86, 48);
-                ridgeStroke = Color.FromArgb(225, 252, 206, 132);
+                ridgeTop = Color.FromArgb(206, 242, 168, 96);
+                ridgeBottom = Color.FromArgb(174, 186, 92, 50);
+                ridgeStroke = Color.FromArgb(225, 218, 124, 62);
                 ballHi = Color.FromArgb(250, 252, 210, 132);
                 ballMid = Color.FromArgb(245, 232, 138, 68);
                 ballShade = Color.FromArgb(235, 168, 74, 42);
@@ -322,9 +333,9 @@ namespace SeasonDrift
                     Color.FromRgb(226, 240, 255),
                     Color.FromRgb(246, 251, 255)
                 };
-                ridgeTop = Color.FromArgb(238, 224, 237, 250);
-                ridgeBottom = Color.FromArgb(228, 198, 217, 238);
-                ridgeStroke = Color.FromArgb(235, 247, 252, 255);
+                ridgeTop = Color.FromArgb(204, 214, 234, 252);
+                ridgeBottom = Color.FromArgb(162, 168, 204, 242);
+                ridgeStroke = Color.FromArgb(225, 152, 196, 238);
                 ballHi = Color.FromArgb(250, 255, 255, 255);
                 ballMid = Color.FromArgb(245, 232, 243, 255);
                 ballShade = Color.FromArgb(235, 186, 209, 232);
@@ -391,6 +402,10 @@ namespace SeasonDrift
             {
                 InitFlakes();
             }
+            if (prevTheme != _activeTheme)
+            {
+                GenerateRandomRidgeProfile(resetCurrent: false);
+            }
         }
 
         public void Resize(double width, double height)
@@ -443,17 +458,80 @@ namespace SeasonDrift
 
         private void InitRidge()
         {
+            GenerateRandomRidgeProfile(resetCurrent: true);
+        }
+
+        private double[] BuildSmoothNoiseOctave(int controlCount)
+        {
+            var ctrl = new double[controlCount + 1];
+            for (int c = 0; c <= controlCount; c++)
+            {
+                ctrl[c] = _rng.NextDouble() * 2.0 - 1.0;
+            }
+
+            var samples = new double[RidgeSegments + 1];
+            for (int i = 0; i <= RidgeSegments; i++)
+            {
+                double u = (double)i / RidgeSegments * controlCount;
+                int idx = (int)u;
+                if (idx >= controlCount) idx = controlCount - 1;
+                double f = u - idx;
+                // Quintic smoothstep for organic, non-angular interpolation
+                double s = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+                samples[i] = ctrl[idx] * (1.0 - s) + ctrl[idx + 1] * s;
+            }
+            return samples;
+        }
+
+        private void GenerateRandomRidgeProfile(bool resetCurrent)
+        {
+            // Season-tuned multi-octave random irregular silhouette (inspired by organic hand-drawn drift)
+            int broadNodes = 7 + _rng.Next(5);     // Asymmetric rolling hills
+            int midNodes = 18 + _rng.Next(9);      // Medium uneven swells
+            int fineNodes = 44 + _rng.Next(18);    // Fine organic crest crinkles
+
+            double wBroad, wMid, wFine;
+            if (_activeTheme == "autumn")
+            {
+                // Autumn leaf pile: slightly rougher, crisper leaf-mound irregularity
+                wBroad = 2.6;
+                wMid = 1.65;
+                wFine = 1.15;
+            }
+            else if (_activeTheme == "spring")
+            {
+                // Spring sakura bed: soft fluffy scalloped petal drifts
+                wBroad = 2.4;
+                wMid = 1.45;
+                wFine = 0.85;
+            }
+            else if (_activeTheme == "summer")
+            {
+                // Summer night: low, delicate irregular meadow mist contour
+                wBroad = 1.7;
+                wMid = 0.95;
+                wFine = 0.55;
+            }
+            else
+            {
+                // Winter snowbank: natural wind-sculpted drifts + crisp snow crust crinkles
+                wBroad = 2.55;
+                wMid = 1.35;
+                wFine = 0.80;
+            }
+
+            var oct1 = BuildSmoothNoiseOctave(broadNodes);
+            var oct2 = BuildSmoothNoiseOctave(midNodes);
+            var oct3 = BuildSmoothNoiseOctave(fineNodes);
+
             for (int i = 0; i <= RidgeSegments; i++)
             {
                 double t = (double)i / RidgeSegments;
-                double bump =
-                    Math.Sin(t * Math.PI * 11.0 + 0.4) * 1.15 +
-                    Math.Sin(t * Math.PI * 29.0 + 1.7) * 0.72 +
-                    Math.Sin(t * Math.PI * 53.0 + 0.9) * 0.42 +
-                    Math.Cos(t * Math.PI * 83.0) * 0.25;
+                double bump = oct1[i] * wBroad + oct2[i] * wMid + oct3[i] * wFine;
 
+                // Smooth rounded arc tapering to 0 at left and right edges
                 double edgeTaper = 1.0;
-                double edgeZone = 0.032;
+                double edgeZone = 0.036;
                 if (t < edgeZone)
                 {
                     double u = t / edgeZone;
@@ -467,7 +545,27 @@ namespace SeasonDrift
 
                 _ridgeBump[i] = bump;
                 _edgeTaper[i] = edgeTaper;
-                _ridge[i] = Math.Max(0.0, (_accumulatedDepth + bump) * edgeTaper);
+                if (resetCurrent)
+                {
+                    double depth = IsSummer ? 6.5 : _accumulatedDepth;
+                    _ridge[i] = Math.Max(0.0, (depth + bump) * edgeTaper);
+                }
+            }
+
+            // Generate subtle seasonal surface texture accents nestled inside the irregular pile
+            int accentCount = IsSummer ? 22 : (IsPetalOrLeaf ? 48 : 26);
+            _ridgeAccents = new RidgeAccent[accentCount];
+            for (int k = 0; k < accentCount; k++)
+            {
+                _ridgeAccents[k] = new RidgeAccent
+                {
+                    T = 0.025 + _rng.NextDouble() * 0.95,
+                    DepthFrac = 0.06 + _rng.NextDouble() * 0.68,
+                    Radius = (IsPetalOrLeaf ? 2.1 : 1.0) + _rng.NextDouble() * (IsPetalOrLeaf ? 1.8 : 1.1),
+                    Angle = _rng.NextDouble() * 360.0,
+                    ColorVariant = _rng.Next(3),
+                    Alpha = 0.38 + _rng.NextDouble() * 0.36
+                };
             }
         }
 
@@ -1536,6 +1634,7 @@ namespace SeasonDrift
                 _isClearing = false;
                 _clearProgress = 0.0;
                 _accumulatedDepth = 0.0;
+                GenerateRandomRidgeProfile(resetCurrent: false);
                 for (int i = 0; i <= RidgeSegments; i++) _ridge[i] = 0.0;
                 _ornaments.Clear();
                 return;
@@ -1655,8 +1754,12 @@ namespace SeasonDrift
                 }
             }
 
-            // 3. Bottom ridge & minimalist seasonal ornaments
-            if (!IsSummer)
+            // 3. Bottom irregular seasonal pile & ornaments
+            if (IsSummer)
+            {
+                RenderSummerMeadow(dc);
+            }
+            else
             {
                 RenderRidge(dc);
 
@@ -1776,6 +1879,60 @@ namespace SeasonDrift
             dc.Pop();
         }
 
+        private void RenderSummerMeadow(DrawingContext dc)
+        {
+            double left = _config.ridgeSideMargin;
+            double span = Math.Max(10.0, _width - _config.ridgeSideMargin * 2.0);
+            double floorY = GetRidgeFloorY();
+
+            var fillGeo = new StreamGeometry();
+            var topGeo = new StreamGeometry();
+
+            using (var fg = fillGeo.Open())
+            using (var tg = topGeo.Open())
+            {
+                double h0 = Math.Max(0.0, (6.5 + _ridgeBump[0]) * _edgeTaper[0]);
+                var pPrev = new Point(left, floorY - h0);
+                fg.BeginFigure(new Point(left, floorY), true, true);
+                fg.LineTo(pPrev, false, false);
+                tg.BeginFigure(pPrev, false, false);
+
+                for (int i = 1; i <= RidgeSegments; i++)
+                {
+                    double x = left + span * i / RidgeSegments;
+                    double h = Math.Max(0.0, (6.5 + _ridgeBump[i]) * _edgeTaper[i]);
+                    var pCurr = new Point(x, floorY - h);
+                    var mid = new Point((pPrev.X + pCurr.X) * 0.5, (pPrev.Y + pCurr.Y) * 0.5);
+                    fg.QuadraticBezierTo(pPrev, mid, false, false);
+                    tg.QuadraticBezierTo(pPrev, mid, true, true);
+                    pPrev = pCurr;
+                }
+
+                fg.LineTo(pPrev, false, false);
+                tg.LineTo(pPrev, true, true);
+                fg.LineTo(new Point(left + span, floorY), false, false);
+            }
+
+            fillGeo.Freeze();
+            topGeo.Freeze();
+            dc.DrawGeometry(_ridgeFillBrush, null, fillGeo);
+            dc.DrawGeometry(null, _ridgeHighlightPen, topGeo);
+
+            // Subtle breathing dewdrop glow specks nestled in the irregular summer contour
+            for (int k = 0; k < _ridgeAccents.Length; k++)
+            {
+                var a = _ridgeAccents[k];
+                int idx = Math.Max(0, Math.Min(RidgeSegments, (int)(a.T * RidgeSegments)));
+                double h = Math.Max(0.0, (6.5 + _ridgeBump[idx]) * _edgeTaper[idx]);
+                if (h < 2.2) continue;
+                double ax = left + span * a.T;
+                double ay = floorY - h * (1.0 - a.DepthFrac * 0.5);
+                double pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.Sin(_time * 1.6 + k * 0.9));
+                int bIdx = ClampIdx((int)(a.Alpha * pulse * 9.0));
+                dc.DrawEllipse(_particleBrushes[a.ColorVariant, bIdx], null, new Point(ax, ay), a.Radius * 0.75, a.Radius * 0.75);
+            }
+        }
+
         private void RenderRidge(DrawingContext dc)
         {
             double maxH = 0.0;
@@ -1795,19 +1952,23 @@ namespace SeasonDrift
             using (var fg = fillGeo.Open())
             using (var tg = topGeo.Open())
             {
+                var pPrev = new Point(left, floorY - _ridge[0]);
                 fg.BeginFigure(new Point(left, floorY), true, true);
-                double firstY = floorY - _ridge[0];
-                fg.LineTo(new Point(left, firstY), false, false);
-                tg.BeginFigure(new Point(left, firstY), false, false);
+                fg.LineTo(pPrev, false, false);
+                tg.BeginFigure(pPrev, false, false);
 
                 for (int i = 1; i <= RidgeSegments; i++)
                 {
                     double x = left + span * i / RidgeSegments;
-                    double y = floorY - _ridge[i];
-                    fg.LineTo(new Point(x, y), false, false);
-                    tg.LineTo(new Point(x, y), true, true);
+                    var pCurr = new Point(x, floorY - _ridge[i]);
+                    var mid = new Point((pPrev.X + pCurr.X) * 0.5, (pPrev.Y + pCurr.Y) * 0.5);
+                    fg.QuadraticBezierTo(pPrev, mid, false, false);
+                    tg.QuadraticBezierTo(pPrev, mid, true, true);
+                    pPrev = pCurr;
                 }
 
+                fg.LineTo(pPrev, false, false);
+                tg.LineTo(pPrev, true, true);
                 fg.LineTo(new Point(left + span, floorY), false, false);
             }
 
@@ -1816,6 +1977,28 @@ namespace SeasonDrift
 
             dc.DrawGeometry(_ridgeFillBrush, null, fillGeo);
             dc.DrawGeometry(null, _ridgeHighlightPen, topGeo);
+
+            // Render resting seasonal texture accents inside the pile (petals/leaves/snow sparkles)
+            for (int k = 0; k < _ridgeAccents.Length; k++)
+            {
+                var a = _ridgeAccents[k];
+                int idx = Math.Max(0, Math.Min(RidgeSegments, (int)(a.T * RidgeSegments)));
+                double localH = _ridge[idx];
+                if (localH < 3.5) continue;
+
+                double ax = left + span * a.T;
+                double ay = floorY - localH * (1.0 - a.DepthFrac * 0.72);
+                int bIdx = ClampIdx((int)(a.Alpha * 9.0));
+
+                if (IsPetalOrLeaf)
+                {
+                    DrawRotatedPetal(dc, _particleBrushes[a.ColorVariant, bIdx], ax, ay, a.Radius, a.Angle);
+                }
+                else
+                {
+                    dc.DrawEllipse(_particleBrushes[a.ColorVariant, bIdx], null, new Point(ax, ay), a.Radius * 0.7, a.Radius * 0.7);
+                }
+            }
         }
 
         private void RenderShovelButton(DrawingContext dc)

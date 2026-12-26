@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.  
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-26
+
+### Changed
+- **四季底部堆积物模型全面升级为随机不规则自然轮廓**：
+  - 将原先固定的周期性正弦波改为**三层随机多倍频平滑噪声（fBm）+ 二次贝塞尔平滑曲线**，两侧弧形自然收边，轮廓呈现真实手绘般的不规则高低起伏与细碎边缘；
+  - 每次启动、切换季节或扫雪清零后都会重新生成全新的随机不规则轮廓；
+  - 为每个季节定制专属堆积物视觉质感：❄️ 冬日冰蓝半透明风蚀雪堆与细晶点缀、🌸 春日柔粉花瓣堆与散落花瓣纹理、🍂 秋日暖橙落叶堆与散落落叶纹理、✨ 夏夜低矮半透明微光草雾轮廓与呼吸露珠微光。
+
+---
+
 ## [1.3.1] - 2026-12-22
 
 ### Added
